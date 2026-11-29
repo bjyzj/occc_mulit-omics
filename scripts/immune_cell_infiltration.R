@@ -8,6 +8,7 @@ library(ggplot2)
 library(xCell)
 library(ggpubr)
 library(RColorBrewer)
+library(openxlsx)
 library(writexl)
 library(clusterProfiler)
 library(org.Hs.eg.db)
@@ -65,7 +66,8 @@ tpm_ccRCC_mRNA <- as.data.frame(tpm_ccRCC_mRNA)
 rownames(tpm_ccRCC_mRNA) <- tpm_ccRCC_mRNA$Geneid
 tpm_ccRCC_mRNA$Geneid <- NULL
 
-
+############
+# OCCC
 # all together
 common_occc_genes <- Reduce(intersect, list(
   rownames(CCOC_df_mRNA),
@@ -195,6 +197,12 @@ kruskal_df <- data.frame(CellType = rownames(kruskal_df), kruskal_df)
 pairwise <- pairwise.wilcox.test(df_long$Score, df_long$Study, p.adjust.method = "BH")
 pairwise_df <- as.data.frame(as.table(pairwise$p.value))
 
+# save as excel sheet
+occc_results_df <- results %>% as.data.frame() %>% rownames_to_column("CellType")
+
+wb <- createWorkbook()
+addWorksheet(wb, "OCCC_xCell_Scores")
+writeData(wb, "OCCC_xCell_Scores", occc_results_df)
 
 
 ######################
@@ -222,10 +230,13 @@ ggplot(df_long_ccrcc, aes(x = Sample, y = CellType, fill = Score)) + geom_tile()
     axis.text.y = element_text(size = 7)) + labs(x = "Samples", y = "Cell Types")
 
 
+# save excel sheet ccrcc
 
-# boxplots
+ccrcc_results_df <- ccrcc_results %>% as.data.frame() %>% rownames_to_column("CellType")
+addWorksheet(wb, "ccRCC_xCell_Scores")
+writeData(wb, "ccRCC_xCell_Scores", ccrcc_results_df)
 
-
+saveWorkbook(wb, "/Users/beyzaerkal/Desktop/occc_multi-omics/supplementary/All_Cohorts_xCell_Scores.xlsx", overwrite = TRUE)
 
 ################
 # combine
@@ -257,11 +268,26 @@ cell_types <- c(
 df_plot <- df_combined %>%
   filter(CellType %in% cell_types)
 
+# counts
+df_plot %>% group_by(CellType, TumourType) %>% summarise(n = sum(!is.na(Score)), .groups = "drop")
+
 ggplot(df_plot, aes(x = TumourType, y = Score, fill = TumourType)) +
   geom_boxplot() +
   facet_wrap(~ CellType, scales = "free_y") +
   theme_bw()
+# plot with counts
+ggplot(df_plot, aes(x = TumourType, y = Score, fill = TumourType)) +
+  geom_boxplot() +
+  facet_wrap(~ CellType, scales = "free_y") +
+  scale_x_discrete(labels = c("OCCC\nn = 235", "ccRCC\nn = 610")) +
+  theme_bw() +
+  labs(x = NULL, y = "Score")
 
+# excel sheet
+#write_xlsx(df_plot, "/Users/beyzaerkal/Desktop/occc_multi-omics/supplementary/OCCC_vs_ccRCC_immune_data.xlsx")
+# wider
+df_wide <- df_plot %>% pivot_wider(names_from = CellType, values_from = Score)
+write_xlsx(df_wide, "/Users/beyzaerkal/Desktop/occc_multi-omics/supplementary/OCCC_vs_ccRCC_immune_data_wide.xlsx")
 
 
 # test
